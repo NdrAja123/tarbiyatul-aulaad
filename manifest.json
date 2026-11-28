@@ -1,6 +1,6 @@
 {
-  "name": "Absensi Karyawan",
-  "short_name": "Absensi",
+  "name": "Absensi Santri TPQ Tarbiyatul Aulaad",
+  "short_name": "Absen TPQ",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
