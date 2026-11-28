@@ -1,5 +1,5 @@
 /* Service worker untuk Absensi Santri TPQ Tarbiyatul Aulaad. Naikkan VERSI tiap ubah berkas. */
-var VERSI = 'tpq-absensi-v4';
+var VERSI = 'tpq-absensi-v3';
 var BERKAS = ['./', 'index.html', 'style.css', 'app.js', 'tema.css', 'ikon.svg', 'manifest.json'];
 
 self.addEventListener('install', function (e) {

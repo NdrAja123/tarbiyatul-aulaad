@@ -135,49 +135,34 @@
   <!-- REKAP -->
   <section class="hal" id="hal-rekap" aria-labelledby="jd-rekap" hidden>
     <div class="kepala">
-      <div><p class="sapa">Rekap kehadiran santri</p><h1 id="jd-rekap" data-bagian="teks">Rekap kehadiran</h1></div>
+      <div><p class="sapa">Rekap kehadiran bulanan</p><h1 id="jd-rekap" data-bagian="teks">Rekap kehadiran santri</h1></div>
       <div class="aksi-kepala">
-        <div class="tab-seg" role="tablist" aria-label="Periode rekap" style="margin-bottom:0">
-          <button type="button" role="tab" class="seg" data-periode="tanggal" aria-selected="false">Tanggal</button>
-          <button type="button" role="tab" class="seg" data-periode="minggu" aria-selected="false">Minggu</button>
-          <button type="button" role="tab" class="seg" data-periode="bulan" aria-selected="true">Bulan</button>
-          <button type="button" role="tab" class="seg" data-periode="tahun" aria-selected="false">Tahun</button>
-        </div>
-        <button type="button" class="btn" id="eksporRekap"><svg><use href="#i-unduh"/></svg>CSV</button>
+        <div class="nav-bulan"><button class="ikon-btn" id="rekSebelum" aria-label="Bulan sebelumnya"><svg><use href="#i-kiri"/></svg></button><b id="rekBulan"></b><button class="ikon-btn" id="rekSesudah" aria-label="Bulan berikutnya"><svg><use href="#i-kanan"/></svg></button></div>
+        <button class="btn" id="eksporRekap"><svg><use href="#i-unduh"/></svg>CSV</button>
       </div>
     </div>
-
-    <div class="kartu" data-bagian="panel" style="padding:14px 18px;margin-bottom:16px">
-      <div class="dua" style="align-items:center">
-        <div>
-          <label class="label" for="filterKelasRekap">Filter Kelas / Jilid</label>
-          <select id="filterKelasRekap">
-            <option value="">Semua Kelas / Jilid</option>
-          </select>
-        </div>
-        <div id="kontrolPeriodeRekap">
-          <label class="label" id="labelPeriodeRekap">Periode</label>
-          <div class="nav-bulan" id="navPeriodeBulanTahun">
-            <button type="button" class="ikon-btn" id="rekSebelum" aria-label="Sebelumnya"><svg><use href="#i-kiri"/></svg></button>
-            <b id="rekBulan"></b>
-            <button type="button" class="ikon-btn" id="rekSesudah" aria-label="Berikutnya"><svg><use href="#i-kanan"/></svg></button>
-          </div>
-          <div id="wrapInputTanggalRekap" hidden>
-            <input type="date" id="inputTanggalRekap">
-          </div>
-          <small class="bantuan" id="infoRentangRekap" style="display:block;margin-top:4px"></small>
-        </div>
-      </div>
-    </div>
-
     <div class="ringkas-rekap" id="ringkasRekap"></div>
     <article class="kartu tabel-wrap" data-bagian="panel">
       <table class="tabel" id="tabelRekap">
-        <thead></thead>
+        <thead><tr><th scope="col">Santri</th><th scope="col">Hadir</th><th scope="col">Telat</th><th scope="col">Izin/Sakit</th><th scope="col">Alpa</th><th scope="col">Total Menit Telat</th><th scope="col">Persentase</th></tr></thead>
         <tbody></tbody>
       </table>
     </article>
-    <p class="catatan">Rekap mendukung tampilan per <b>Tanggal</b>, <b>Minggu</b> (Senin–Minggu), <b>Bulan</b>, dan <b>Tahun</b> serta filter <b>Kelas / Jilid</b>. Klik <b>CSV</b> untuk mengunduh rekap sesuai tampilan aktif.</p>
+    <p class="catatan">Data tersinkronisasi melalui Google Spreadsheet TPQ Tarbiyatul Aulaad. Klik <b>CSV</b> untuk mengunduh rekap agar mudah dibuka di Excel/PC.</p>
+  </section>
+
+  <!-- IZIN -->
+  <section class="hal" id="hal-izin" aria-labelledby="jd-izin" hidden>
+    <div class="kepala">
+      <div><p class="sapa">Izin &amp; sakit santri</p><h1 id="jd-izin" data-bagian="teks">Pengajuan</h1></div>
+      <button class="btn utama" id="izinBaru" data-bagian="utama"><svg><use href="#i-plus"/></svg>Ajukan</button>
+    </div>
+    <div class="tab-seg" role="tablist" aria-label="Saring pengajuan">
+      <button role="tab" class="seg" data-saring="menunggu" aria-selected="true">Menunggu</button>
+      <button role="tab" class="seg" data-saring="disetujui" aria-selected="false">Disetujui</button>
+      <button role="tab" class="seg" data-saring="ditolak" aria-selected="false">Ditolak</button>
+    </div>
+    <ul class="daftar-izin" id="daftarIzin"></ul>
   </section>
 
   <!-- SANTRI & SESI -->

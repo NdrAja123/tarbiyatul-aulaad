@@ -214,35 +214,20 @@ var KONFIG = {
     return 'alpa';
   }
   var LABEL = { hadir: 'Hadir', telat: 'Telat', izin: 'Izin', sakit: 'Sakit', cuti: 'Cuti', alpa: 'Alpa', libur: 'Libur', belum: 'Belum absen', nanti: '' };
-  function rekapRentang(k, tglAwal, tglAkhir) {
-    var r = { hadir: 0, telat: 0, izin: 0, sakit: 0, cuti: 0, alpa: 0, libur: 0, belum: 0, telatMnt: 0, kerja: 0, persen: 0 };
-    var cur = dariKunci(tglAwal);
-    var end = dariKunci(tglAkhir);
-    while (cur <= end) {
-      var tgl = kunciTgl(cur);
-      var s = statusHari(k, tgl);
+  function rekapBulan(k, th, bl) {
+    var r = { hadir: 0, telat: 0, izin: 0, sakit: 0, cuti: 0, alpa: 0, libur: 0, telatMnt: 0, kerja: 0, persen: 0 };
+    var akhir = new Date(th, bl + 1, 0).getDate();
+    for (var i = 1; i <= akhir; i++) {
+      var tgl = th + '-' + dua(bl + 1) + '-' + dua(i), s = statusHari(k, tgl);
       if (s === 'hadir' || s === 'telat') {
         r.hadir++;
         var a = absenTgl(k.id, tgl);
         if (s === 'telat' && a) { r.telat++; r.telatMnt += Number(a.telat) || 0; }
-      } else if (r[s] !== undefined) {
-        r[s]++;
-      }
-      if (s && s !== 'libur' && s !== 'nanti' && s !== 'belum') r.kerja++;
-      cur = tambahHari(cur, 1);
+      } else if (r[s] !== undefined) r[s]++;
+      if (s && s !== 'libur' && s !== 'nanti') r.kerja++;
     }
-    var penyebut = r.kerja || (r.hadir + r.izin + r.sakit + r.cuti + r.alpa);
-    r.persen = penyebut ? Math.round((r.hadir / penyebut) * 100) : 0;
+    r.persen = r.kerja ? Math.round((r.hadir / r.kerja) * 100) : 0;
     return r;
-  }
-  function rekapBulan(k, th, bl) {
-    var awal = th + '-' + dua(bl + 1) + '-01';
-    var akhirHari = new Date(th, bl + 1, 0).getDate();
-    var akhir = th + '-' + dua(bl + 1) + '-' + dua(akhirHari);
-    return rekapRentang(k, awal, akhir);
-  }
-  function rekapTahun(k, th) {
-    return rekapRentang(k, th + '-01-01', th + '-12-31');
   }
   function jarakMeter(a, b) {
     var R = 6371000, rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
@@ -597,272 +582,36 @@ var KONFIG = {
     $('#detailHari').innerHTML = html;
   }
 
-  // ---------- REKAP (Tanggal, Minggu, Bulan, Tahun + Filter Kelas/Jilid) ----------
-  var periodeRekap = 'bulan';
-  var filterKelas = '';
+  // ---------- REKAP ----------
   var rekBulan = new Date(); rekBulan.setDate(1);
-  var rekTahun = new Date().getFullYear();
-  var rekTanggal = kunciTgl(new Date());
-  var rekMingguAcuan = kunciTgl(new Date());
-
-  function rentangMingguDari(tglStr) {
-    var d = dariKunci(tglStr);
-    if (isNaN(d.getTime())) d = new Date();
-    var offsetSenin = (d.getDay() + 6) % 7;
-    var senin = tambahHari(d, -offsetSenin);
-    var minggu = tambahHari(senin, 6);
-    return {
-      awal: kunciTgl(senin),
-      akhir: kunciTgl(minggu),
-      label: tglPendek(kunciTgl(senin)) + ' – ' + tglPendek(kunciTgl(minggu)) + ' ' + minggu.getFullYear()
-    };
+  $('#rekSebelum').onclick = function () { rekBulan.setMonth(rekBulan.getMonth() - 1); renderRekap(); };
+  $('#rekSesudah').onclick = function () { rekBulan.setMonth(rekBulan.getMonth() + 1); renderRekap(); };
+  function dataRekap() {
+    var th = rekBulan.getFullYear(), bl = rekBulan.getMonth();
+    return D.karyawan.map(function (k) { return { k: k, r: rekapBulan(k, th, bl) }; }).filter(function (x) { return x.k.aktif !== false || x.r.hadir; });
   }
-
-  function daftarKelasUnik() {
-    var setKelas = {};
-    D.karyawan.forEach(function (k) {
-      var kl = String(k.jabatan || '').trim();
-      if (kl) setKelas[kl] = true;
-    });
-    return Object.keys(setKelas).sort(function (a, b) { return a.localeCompare(b, 'id'); });
-  }
-
-  function sinkronDropdownKelas() {
-    var sel = $('#filterKelasRekap');
-    if (!sel) return;
-    var kelasList = daftarKelasUnik();
-    if (filterKelas && kelasList.indexOf(filterKelas) < 0) filterKelas = '';
-    sel.innerHTML = '<option value="">Semua Kelas / Jilid</option>' +
-      kelasList.map(function (kl) {
-        return '<option value="' + esc(kl) + '"' + (kl === filterKelas ? ' selected' : '') + '>' + esc(kl) + '</option>';
-      }).join('');
-  }
-
-  function santriTersaring() {
-    return D.karyawan.filter(function (k) {
-      if (filterKelas && String(k.jabatan || '').trim() !== filterKelas) return false;
-      return k.aktif !== false || D.absen.some(function (a) { return a.kid === k.id; });
-    });
-  }
-
-  $$('.seg[data-periode]').forEach(function (b) {
-    b.onclick = function () {
-      periodeRekap = b.getAttribute('data-periode');
-      $$('.seg[data-periode]').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
-      renderRekap();
-    };
-  });
-
-  $('#filterKelasRekap').onchange = function () {
-    filterKelas = this.value;
-    renderRekap();
-  };
-
-  $('#inputTanggalRekap').onchange = function () {
-    if (!this.value) return;
-    if (periodeRekap === 'tanggal') rekTanggal = this.value;
-    else if (periodeRekap === 'minggu') rekMingguAcuan = this.value;
-    renderRekap();
-  };
-
-  $('#rekSebelum').onclick = function () {
-    if (periodeRekap === 'bulan') {
-      rekBulan.setMonth(rekBulan.getMonth() - 1);
-    } else if (periodeRekap === 'tahun') {
-      rekTahun -= 1;
-    }
-    renderRekap();
-  };
-
-  $('#rekSesudah').onclick = function () {
-    if (periodeRekap === 'bulan') {
-      rekBulan.setMonth(rekBulan.getMonth() + 1);
-    } else if (periodeRekap === 'tahun') {
-      rekTahun += 1;
-    }
-    renderRekap();
-  };
-
-  function bangunDataRekap() {
-    var daftar = santriTersaring();
-    if (periodeRekap === 'tanggal') {
-      var barisHari = daftar.map(function (k) {
-        var st = statusHari(k, rekTanggal);
-        var ab = absenTgl(k.id, rekTanggal);
-        var iz = izinPada(k.id, rekTanggal, true);
-        var ket = '—';
-        if (ab) ket = ab.telat > 0 ? 'Telat ' + ab.telat + ' mnt' : 'Tepat waktu';
-        else if (iz) ket = iz.alasan || LABEL[iz.jenis] || '';
-        return {
-          k: k,
-          status: st,
-          masuk: ab ? jamDari(ab.masuk) : '--:--',
-          pulang: ab && ab.pulang ? jamDari(ab.pulang) : '--:--',
-          telatMnt: ab ? (Number(ab.telat) || 0) : 0,
-          ket: ket
-        };
-      });
-      var hadirCount = barisHari.filter(function (x) { return x.status === 'hadir' || x.status === 'telat'; }).length;
-      var telatCount = barisHari.filter(function (x) { return x.status === 'telat'; }).length;
-      var izinCount = barisHari.filter(function (x) { return x.status === 'izin' || x.status === 'sakit' || x.status === 'cuti'; }).length;
-      var alpaCount = barisHari.filter(function (x) { return x.status === 'alpa'; }).length;
-      return {
-        mode: 'tanggal',
-        baris: barisHari,
-        ringkas: [
-          ['Hadir hari ini', hadirCount + '/' + barisHari.length, 1],
-          ['Terlambat', telatCount],
-          ['Izin / Sakit', izinCount],
-          ['Alpa', alpaCount]
-        ]
-      };
-    }
-
-    var rentang = periodeRekap === 'minggu'
-      ? rentangMingguDari(rekMingguAcuan)
-      : periodeRekap === 'tahun'
-        ? { awal: rekTahun + '-01-01', akhir: rekTahun + '-12-31', label: 'Tahun ' + rekTahun }
-        : {
-            awal: rekBulan.getFullYear() + '-' + dua(rekBulan.getMonth() + 1) + '-01',
-            akhir: rekBulan.getFullYear() + '-' + dua(rekBulan.getMonth() + 1) + '-' + dua(new Date(rekBulan.getFullYear(), rekBulan.getMonth() + 1, 0).getDate()),
-            label: BULAN_P[rekBulan.getMonth()] + ' ' + rekBulan.getFullYear()
-          };
-
-    var barisRentang = daftar.map(function (k) {
-      return { k: k, r: rekapRentang(k, rentang.awal, rentang.akhir) };
-    });
-
-    var tot = { hadir: 0, kerja: 0, telat: 0, telatMnt: 0, izin: 0, alpa: 0 };
-    barisRentang.forEach(function (x) {
-      tot.hadir += x.r.hadir;
-      tot.kerja += x.r.kerja;
-      tot.telat += x.r.telat;
-      tot.telatMnt += x.r.telatMnt;
-      tot.izin += x.r.izin + x.r.sakit + x.r.cuti;
-      tot.alpa += x.r.alpa;
-    });
-    var pct = tot.kerja ? Math.round((tot.hadir / tot.kerja) * 100) : 0;
-
-    return {
-      mode: 'rentang',
-      periode: periodeRekap,
-      rentang: rentang,
-      baris: barisRentang,
-      ringkas: [
-        ['Tingkat kehadiran', pct + '%', 1],
-        ['Santri tampil', barisRentang.length],
-        ['Total telat', tot.telat + '× (' + tot.telatMnt + 'm)'],
-        ['Total alpa', tot.alpa]
-      ]
-    };
-  }
-
-  function perbaruiKontrolPeriodeRekap() {
-    var navBT = $('#navPeriodeBulanTahun');
-    var wrapTgl = $('#wrapInputTanggalRekap');
-    var inpTgl = $('#inputTanggalRekap');
-    var lblP = $('#labelPeriodeRekap');
-    var infoR = $('#infoRentangRekap');
-    var labelKelas = filterKelas ? ' · Kelas/Jilid: ' + filterKelas : ' · Semua Kelas/Jilid';
-
-    if (periodeRekap === 'tanggal') {
-      lblP.textContent = 'Pilih Tanggal';
-      navBT.hidden = true;
-      wrapTgl.hidden = false;
-      inpTgl.value = rekTanggal;
-      infoR.textContent = tglPanjang(dariKunci(rekTanggal)) + labelKelas;
-    } else if (periodeRekap === 'minggu') {
-      lblP.textContent = 'Pilih Tanggal dalam Minggu';
-      navBT.hidden = true;
-      wrapTgl.hidden = false;
-      inpTgl.value = rekMingguAcuan;
-      var rm = rentangMingguDari(rekMingguAcuan);
-      infoR.textContent = 'Minggu: ' + rm.label + labelKelas;
-    } else if (periodeRekap === 'tahun') {
-      lblP.textContent = 'Pilih Tahun';
-      navBT.hidden = false;
-      wrapTgl.hidden = true;
-      $('#rekBulan').textContent = String(rekTahun);
-      infoR.textContent = 'Rekap tahunan ' + rekTahun + labelKelas;
-    } else {
-      lblP.textContent = 'Pilih Bulan';
-      navBT.hidden = false;
-      wrapTgl.hidden = true;
-      $('#rekBulan').textContent = BULAN_P[rekBulan.getMonth()] + ' ' + rekBulan.getFullYear();
-      infoR.textContent = 'Rekap bulanan ' + BULAN_P[rekBulan.getMonth()] + ' ' + rekBulan.getFullYear() + labelKelas;
-    }
-  }
-
   function renderRekap() {
-    sinkronDropdownKelas();
-    perbaruiKontrolPeriodeRekap();
-    var hasil = bangunDataRekap();
-
-    $('#ringkasRekap').innerHTML = hasil.ringkas.map(function (s, i) {
-      return '<div class="mini' + (s[2] ? ' sorot" data-bagian="utama' : '') + '" style="--i:' + i + '"><small>' + esc(s[0]) + '</small><b>' + esc(s[1]) + '</b></div>';
-    }).join('');
-
-    if (hasil.mode === 'tanggal') {
-      $('#tabelRekap thead').innerHTML = '<tr><th scope="col">Santri</th><th scope="col">Kelas/Jilid</th><th scope="col">Status</th><th scope="col">Masuk</th><th scope="col">Pulang</th><th scope="col">Keterangan</th></tr>';
-      $('#tabelRekap tbody').innerHTML = hasil.baris.map(function (x, i) {
-        return '<tr style="--i:' + i + '">' +
-          '<td><span class="orang">' + avatar(x.k) + '<span><b>' + esc(x.k.nama) + '</b></span></span></td>' +
-          '<td>' + esc(x.k.jabatan || '—') + '</td>' +
-          '<td>' + chip(x.status) + '</td>' +
-          '<td>' + esc(x.masuk) + '</td>' +
-          '<td>' + esc(x.pulang) + '</td>' +
-          '<td>' + esc(x.ket) + '</td>' +
-          '</tr>';
-      }).join('') || '<tr><td colspan="6" class="redup">Tidak ada data santri untuk filter ini.</td></tr>';
-      return;
-    }
-
-    $('#tabelRekap thead').innerHTML = '<tr><th scope="col">Santri</th><th scope="col">Hadir</th><th scope="col">Telat</th><th scope="col">Izin/Sakit</th><th scope="col">Alpa</th><th scope="col">Total Telat</th><th scope="col">Persentase</th></tr>';
-    $('#tabelRekap tbody').innerHTML = hasil.baris.map(function (x, i) {
+    $('#rekBulan').textContent = BULAN_P[rekBulan.getMonth()] + ' ' + rekBulan.getFullYear();
+    var data = dataRekap(), t = { hadir: 0, kerja: 0, telat: 0, telatMnt: 0, alpa: 0 };
+    data.forEach(function (x) { t.hadir += x.r.hadir; t.kerja += x.r.kerja; t.telat += x.r.telat; t.telatMnt += x.r.telatMnt; t.alpa += x.r.alpa; });
+    var pct = t.kerja ? Math.round(t.hadir / t.kerja * 100) : 0;
+    $('#ringkasRekap').innerHTML = [['Tingkat kehadiran', pct + '%', 1], ['Santri aktif', data.length], ['Total telat', t.telat + '×'], ['Total alpa', t.alpa]]
+      .map(function (s, i) { return '<div class="mini' + (s[2] ? ' sorot" data-bagian="utama' : '') + '" style="--i:' + i + '"><small>' + s[0] + '</small><b>' + s[1] + '</b></div>'; }).join('');
+    $('#tabelRekap tbody').innerHTML = data.map(function (x, i) {
       var r = x.r;
-      return '<tr style="--i:' + i + '">' +
-        '<td><span class="orang">' + avatar(x.k) + '<span><b>' + esc(x.k.nama) + '</b><small>' + esc(x.k.jabatan || '') + '</small></span></span></td>' +
-        '<td>' + r.hadir + '<span class="redup">/' + r.kerja + '</span></td>' +
-        '<td>' + (r.telat ? '<span class="status st-telat">' + r.telat + '</span>' : '0') + '</td>' +
-        '<td>' + (r.izin + r.sakit + r.cuti) + '</td>' +
-        '<td>' + (r.alpa ? '<span class="status st-alpa">' + r.alpa + '</span>' : '0') + '</td>' +
-        '<td>' + r.telatMnt + ' mnt</td>' +
-        '<td class="bersih">' + r.persen + '%</td>' +
-        '</tr>';
-    }).join('') || '<tr><td colspan="7" class="redup">Tidak ada data santri untuk filter ini.</td></tr>';
+      return '<tr style="--i:' + i + '"><td><span class="orang">' + avatar(x.k) + '<span><b>' + esc(x.k.nama) + '</b><small>' + esc(x.k.jabatan || '') + '</small></span></span></td><td>' + r.hadir + '<span class="redup">/' + r.kerja + '</span></td><td>' + (r.telat ? '<span class="status st-telat">' + r.telat + '</span>' : '0') + '</td><td>' + (r.izin + r.sakit + r.cuti) + '</td><td>' + (r.alpa ? '<span class="status st-alpa">' + r.alpa + '</span>' : '0') + '</td><td>' + r.telatMnt + ' mnt</td><td class="bersih">' + r.persen + '%</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="redup">Belum ada data santri.</td></tr>';
   }
-
   function unduh(nama, isi, tipe) {
     var b = new Blob([isi], { type: tipe }), a = document.createElement('a');
     a.href = URL.createObjectURL(b); a.download = nama; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
   function csv(baris) { return '\ufeff' + baris.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); return /[",;\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n'); }
-
   function eksporCsvRekap() {
-    var hasil = bangunDataRekap();
-    var slugKelas = filterKelas ? '-' + filterKelas.toLowerCase().replace(/[^a-z0-9]+/g, '-') : '-semua-kelas';
-    if (hasil.mode === 'tanggal') {
-      var bTgl = [['Tanggal', 'Nama Santri', 'Kelas/Jilid', 'Status', 'Masuk', 'Pulang', 'Telat (menit)', 'Keterangan']];
-      hasil.baris.forEach(function (x) {
-        bTgl.push([rekTanggal, x.k.nama, x.k.jabatan, LABEL[x.status] || x.status || '-', x.masuk, x.pulang, x.telatMnt, x.ket]);
-      });
-      unduh('rekap-harian-' + rekTanggal + slugKelas + '.csv', csv(bTgl), 'text/csv;charset=utf-8');
-      toast('CSV rekap tanggal diunduh');
-      return;
-    }
-
-    var b = [['Periode', 'Nama Santri', 'Kelas/Jilid', 'Hari Aktif', 'Hadir', 'Telat', 'Total Telat (menit)', 'Izin/Sakit', 'Alpa', 'Persentase (%)']];
-    hasil.baris.forEach(function (x) {
-      var r = x.r;
-      b.push([hasil.rentang.label, x.k.nama, x.k.jabatan, r.kerja, r.hadir, r.telat, r.telatMnt, r.izin + r.sakit + r.cuti, r.alpa, r.persen]);
-    });
-    var tagPeriode = periodeRekap === 'minggu'
-      ? 'minggu-' + hasil.rentang.awal
-      : periodeRekap === 'tahun'
-        ? 'tahun-' + rekTahun
-        : 'bulan-' + rekBulan.getFullYear() + '-' + dua(rekBulan.getMonth() + 1);
-    unduh('rekap-' + tagPeriode + slugKelas + '.csv', csv(b), 'text/csv;charset=utf-8');
+    var b = [['Nama Santri', 'Kelas/Jilid', 'Hari Aktif', 'Hadir', 'Telat', 'Total Telat (menit)', 'Izin/Sakit', 'Alpa', 'Persentase (%)']];
+    dataRekap().forEach(function (x) { var r = x.r; b.push([x.k.nama, x.k.jabatan, r.kerja, r.hadir, r.telat, r.telatMnt, r.izin + r.sakit + r.cuti, r.alpa, r.persen]); });
+    unduh('rekap-santri-' + rekBulan.getFullYear() + '-' + dua(rekBulan.getMonth() + 1) + '.csv', csv(b), 'text/csv;charset=utf-8');
     toast('Rekap CSV diunduh');
   }
   $('#eksporRekap').onclick = eksporCsvRekap;
